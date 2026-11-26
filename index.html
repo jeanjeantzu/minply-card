@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="googlebot" content="noindex, nofollow, noarchive">
+<title>正岡科技股份有限公司 電子名片</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<!-- LIFF SDK：用官方 edge 路徑，會自動更新到最新版 -->
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",Arial,sans-serif;background:#F4F2EE;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:440px;margin:0 auto;padding:16px 16px 40px}
+.banner{background:#FFF7D6;color:#7A5B00;font-size:13px;padding:8px 12px;border-radius:8px;margin-bottom:12px}
+#cards{display:flex;flex-direction:column;align-items:center;gap:16px}
+body.carousel .wrap{max-width:none;width:max-content}
+body.carousel #cards{flex-direction:row;align-items:flex-start;gap:10px}
+.plist{background:#fff;border-radius:12px;padding:16px;font-size:14px;color:#3B3E42;width:100%}
+.plist h2{font-size:17px;margin-bottom:8px}
+.pitem{border-top:1px solid #E2DFDA;padding:10px 0}
+.pitem code{font-size:12px;word-break:break-all;color:#3F6683}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(38,38,38,.92);color:#fff;font-size:14px;padding:10px 16px;border-radius:20px;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:1}
+/* ---- 簡易 Flex 繪製（讓網頁長得跟 LINE 卡片一樣）---- */
+.fx-bubble{width:300px;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.07);display:flex;flex-direction:column;line-height:1.4}
+.fx-box{display:flex;min-width:0}
+.fx-text{min-width:0;color:#111}
+.fx-nowrap{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx-btn{display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:16px;font-weight:700;min-width:0;padding:0 8px;text-align:center}
+.fx-imgwrap{display:flex;min-width:0}
+.fx-imgwrap img{display:block;max-width:100%}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="banner" class="banner" hidden>預覽模式：還沒填 LIFF ID，「轉傳」按鈕暫時不能用。</div>
+  <div id="cards"></div>
+</div>
+<div id="toast" class="toast"></div>
+
+<!-- ===== 名片資料：公司共用的在 COMPANY，每個人一筆在 PEOPLE ===== -->
+<script id="card">
+const COMPANY = {
+  liffId: "2012816009-LBrXRUgA", // LINE Developers：正岡科技 Minply › 正岡科技 電子名片（LINE Login 2012816009）› LIFF
+  siteUrl: "https://jeanjeantzu.github.io/minply-card/", // GitHub Pages（repo jeanjeantzu/minply-card）
+  logo: "logo.png",           // 公司 logo（官網首頁那張去背 logo，原圖比例 600:255）
+  logoRatio: "600:255",       // logo 寬:高，維持原比例不變形
+  companyFull: "正岡科技股份有限公司",
+  taxId: "27270603",          // 統一編號
+  phone: "04-2355-2488",
+  email: "sales@minply.com.tw", // 個人沒填 Email 就用這個
+  address: "台中市南屯區（精密機械園區）\n精科北路17號",   // \n＝換行，讓地址在園區後面斷行
+  website: "https://minplytech.com",
+  lineId: "@839umvkz",        // 公司官方 LINE 基本 ID（＝@minply 同一個帳號；基本 ID 永久不變）
+  quoteKeyword: "#報價",      // 按「LINE 詢價」→ 打開官方帳號聊天室並預填這個字（跟圖文選單 A 格同一個關鍵字）
+  repairKeyword: "#維修",     // 按「維修／送修諮詢」→ 預填這個字（跟圖文選單 B 格同一個關鍵字）
+  sloganZh: "捲對捲（R2R）產線的可靠夥伴",
+  since: "Since 1987",
+  products: [                 // desc 選填，空白就只顯示品名
+    { name: "氣脹軸／安全夾頭" },
+    { name: "張力控制系統", desc: "材料控制穩定" },
+    { name: "EPC 糾偏導正系統", desc: "材料行走不偏移" },
+    { name: "磁粉煞車離合器", desc: "張力控制元件" },
+    { name: "瑕疵檢測系統" }
+  ],
+  industries: "被動元件、CCL、高頻銅箔、半導體封裝、印刷、PCB／FPC、電池材料（鋁電池、鋰電、固態電池）、太陽能板、光電材料、軟性包材",
+  industriesNote: "各種捲對捲製程皆適用",
+  history: "1987 年起深耕捲對捲產業"
+};
+
+// 每人一筆。id 用英文小寫（會出現在連結裡，例如 ?p=jean）；空白欄位就不顯示（Email 空白用公司信箱）
+// 來源：Google Sheet「正岡科技 LINE 電子名片｜同事資料填寫」名片資料!A4:J，只收 J 欄打勾且 I 欄＝OK（2026-11-26 讀取）
+// 2026-11-26 Jean 決定：名片不放手機，改放分機（ext）。m 一律留空 ""。
+// （若日後要放手機：m 填「號碼倒過來再轉 base64」的字串，防自動抓電話的程式，畫面上會還原。）
+const PEOPLE = [
+  { id: "jean", nameZh: "簡孜瑾", nameEn: "Jean Chien", title: "副總經理", ext: "851", m: "", email: "" },
+  { id: "daniel", nameZh: "簡錫勳", nameEn: "Daniel Chien", title: "董事長", ext: "801", m: "", email: "" },
+  { id: "jeff", nameZh: "鄭總傳", nameEn: "Jeff", title: "總經理", ext: "", m: "", email: "" }
+];
+
+// 依網址 ?p= 選人，沒指定就是第一位
+const PERSON_ID = (typeof location !== "undefined" && new URLSearchParams(location.search).get("p")) || PEOPLE[0].id;
+const decodeM = (m) => (m ? atob(m).split("").reverse().join("") : "");
+const PERSON = PEOPLE.find((x) => x.id === PERSON_ID) || PEOPLE[0];
+const CARD = Object.assign({}, COMPANY, Object.fromEntries(Object.entries(Object.assign({}, PERSON, { mobile: decodeM(PERSON.m) })).filter(([k, v]) => v !== "" && k !== "m")));
+</script>
+
+<!-- ===== A 色系：霧面品牌色（公司紅藍灰降飽和）===== -->
+<script id="colors">
+const P = {
+  accent: "#A8514C", accent2: "#C98F89", link: "#3F6683",
+  ink: "#2E3134", ink2: "#565A5F", text: "#3B3E42", muted: "#8A8D91",
+  line: "#E2DFDA", soft: "#F4F2EE", dark: "#45494E", deep: "#2E3134",
+  darkMuted: "#BFC2C5", darkLine: "#5E6267", white: "#FFFFFF"
+};
+</script>
+
+<!-- ===== LINE 卡片的設計（版面 1 經典名片）===== -->
+<script id="builder">
+function buildFlex(C, opt) {
+  opt = opt || {};
+  const base = C.siteUrl || (typeof location !== "undefined" && /^https?:/.test(location.protocol) ? location.href : "");
+  const imgUrl = (f) => /^https?:\/\//.test(f) ? f : base ? new URL(f, base).href : (opt.web ? f : "");
+  const name = [C.nameZh, C.nameEn].filter(Boolean).join(" ");
+  const shareUri = `https://liff.line.me/${C.liffId || "YOUR-LIFF-ID"}?p=${encodeURIComponent(C.id)}&share=1`;
+  const tel = (n) => "tel:" + n.replace(/^0/, "+886").replace(/[^\d+]/g, "");
+  const mapUri = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(C.address.replace(/（.*?）|\n/g, ""));
+  // 打開官方帳號聊天室並把關鍵字填進輸入框（LINE URL scheme：oaMessage）
+  const oaChat = (kw) => `https://line.me/R/oaMessage/${encodeURIComponent(C.lineId)}/?${encodeURIComponent(kw)}`;
+  const phoneText = C.phone + (C.ext ? ` 分機 ${C.ext}` : "");
+
+  // ---- 共用零件 ----
+  const T = (text, o) => Object.assign({ type: "text", text: text, wrap: true }, o || {});
+  const box = (layout, contents, o) => Object.assign({ type: "box", layout: layout, contents: contents }, o || {});
+  const uri = (label, u) => ({ type: "uri", label: label, uri: u });
+  const sep = (margin) => ({ type: "separator", color: P.line, margin: margin || "lg" });
+  const logo = () => {
+    const u = imgUrl(C.logo);
+    return u
+      ? { type: "image", url: u, size: "130px", aspectRatio: C.logoRatio, aspectMode: "fit", align: "start" }
+      : T("Minply", { size: "xxl", contents: [
+          { type: "span", text: "M", color: P.accent, weight: "bold", style: "italic" },
+          { type: "span", text: "inply", color: "#000000" } ] });
+  };
+  const btnMain = (label, u) => ({ type: "button", style: "primary", color: P.accent, height: "sm", action: uri(label, u) });
+  const btnSoft = (label, u) => ({ type: "button", style: "secondary", color: P.soft, height: "sm", action: uri(label, u) });
+  const btnLink = (label, u) => ({ type: "button", style: "link", color: P.link, height: "sm", action: uri(label, u) });
+  const row = (label, value, u, note) => box("horizontal", [
+    T(label, { size: "xs", color: P.muted, flex: 2, wrap: false }),
+    box("vertical", [T(value, { size: "xs", color: P.text }), ...(note ? [T(note, { size: "xxs", color: P.muted })] : [])], { flex: 8 })
+  ], { spacing: "md", action: uri(label, u) });
+  const contacts = [];
+  if (C.mobile) contacts.push(row("手機", C.mobile, tel(C.mobile)));
+  contacts.push(row("電話", phoneText, tel(C.phone) + (C.ext ? "," + C.ext : "")));   // 逗號＝撥通後自動按分機
+  contacts.push(row("Email", C.email, "mailto:" + C.email));
+  contacts.push(row("地址", C.address, mapUri));
+
+  // ===== 第 1 張：名片（版面 1 經典名片）=====
+  const card1 = { type: "bubble", size: "mega",
+    body: box("vertical", [
+      box("horizontal", [
+        box("vertical", [logo()], { flex: 0, width: "130px" }),
+        T(C.since, { size: "xxs", color: P.muted, align: "end", gravity: "bottom" }) ], { alignItems: "flex-end" }),
+      T(C.companyFull, { size: "lg", weight: "bold", color: P.ink, margin: "lg" }),
+      T(`統一編號 ${C.taxId}`, { size: "xxs", color: P.muted }),
+      box("vertical", [], { height: "2px", backgroundColor: P.accent, margin: "md" }),
+      T(name, { size: "xl", weight: "bold", color: P.ink, margin: "xl" }),
+      T(C.title, { size: "sm", color: P.ink2 }),
+      T(C.sloganZh, { size: "xs", weight: "bold", color: P.accent, margin: "lg" }),
+      sep("lg"),
+      box("vertical", contacts, { spacing: "sm", margin: "lg" })
+    ], { paddingAll: "20px" }),
+    footer: box("vertical", [
+      box("horizontal", [btnMain("LINE 詢價", oaChat(C.quoteKeyword)), btnSoft("瀏覽官網", C.website)], { spacing: "sm" }),
+      btnLink("轉傳這張名片", shareUri)
+    ], { paddingAll: "16px", paddingTop: "0px", spacing: "sm" }) };
+
+  // ===== 第 2 張：產品線＋相關應用 =====
+  const prodRows = C.products.map((p, i) => box("horizontal", [
+    T(String(i + 1).padStart(2, "0"), { color: P.accent, weight: "bold", size: "sm", flex: 0, wrap: false }),
+    box("vertical", [
+      T(p.name, { color: P.ink, weight: "bold", size: "sm" }),
+      ...(p.desc ? [T(p.desc, { color: P.muted, size: "xxs" })] : []) ]) ],
+    { spacing: "lg", margin: "md" }));
+  const card2 = { type: "bubble", size: "mega",
+    body: box("vertical", [
+      T("PRODUCTS", { size: "xxs", weight: "bold", color: P.muted }),
+      box("horizontal", [box("vertical", [], { width: "4px", backgroundColor: P.accent }),
+        T("產品線", { size: "lg", weight: "bold", color: P.ink, margin: "md" })], { margin: "xs" }),
+      ...prodRows,
+      sep("lg"),
+      T("相關應用", { size: "xxs", color: P.muted, margin: "lg" }),
+      T(C.industries, { size: "xs", color: P.text }),
+      T(C.industriesNote, { size: "xs", weight: "bold", color: P.accent, margin: "sm" }),
+      T(C.history, { size: "xxs", color: P.muted, margin: "md" })
+    ], { paddingAll: "20px" }),
+    footer: box("vertical", [btnMain("看產品介紹", C.website), btnLink("維修／送修諮詢", oaChat(C.repairKeyword))],
+      { paddingAll: "16px", paddingTop: "0px", spacing: "sm" }) };
+
+  return { type: "flex", altText: `${name}｜${C.companyFull} 電子名片`,
+           contents: { type: "carousel", contents: [card1, card2] } };
+}
+</script>
+
+<!-- ===== 簡易 Flex 繪製：把上面的卡片畫成網頁 ===== -->
+<script id="renderer">
+const FX = {
+  text: { xxs: 11, xs: 13, sm: 14, md: 16, lg: 19, xl: 22, xxl: 29, "3xl": 35, "4xl": 48, "5xl": 74 },
+  space: { none: 0, xs: 2, sm: 4, md: 8, lg: 12, xl: 16, xxl: 20 },
+  img: { xxs: 40, xs: 60, sm: 80, md: 100, lg: 120, xl: 140, xxl: 160, "3xl": 180, "4xl": 200, "5xl": 240 },
+  border: { none: 0, light: 0.5, normal: 1, medium: 2, "semi-bold": 3, bold: 4 }
+};
+const px = (v, map) => v == null ? null : (map && v in map ? map[v] + "px" : v);
+function fxRender(c, parent, gap) {
+  const el = document.createElement(c.action ? "a" : "div");
+  if (c.action) { el.href = c.action.uri; el.dataset.uri = c.action.uri; }
+  const s = el.style;
+  const horiz = parent === "horizontal" || parent === "baseline";
+  const flex = c.flex != null ? c.flex : (horiz ? 1 : 0);
+  if (c.type !== "separator") s.flex = flex > 0 ? `${flex} 1 0` : "0 0 auto";
+  const m = c.margin != null ? px(c.margin, FX.space) : gap;
+  if (m) horiz ? (s.marginLeft = m) : (s.marginTop = m);
+  if (c.type === "box") {
+    el.className = "fx-box";
+    s.flexDirection = c.layout === "vertical" ? "column" : "row";
+    if (c.layout === "baseline") s.alignItems = "baseline";
+    ["paddingAll", "paddingTop", "paddingBottom", "paddingStart", "paddingEnd"].forEach((k) => {
+      if (c[k] == null) return;
+      const v = px(c[k], FX.space);
+      if (k === "paddingAll") s.padding = v; else s["padding" + { paddingTop: "Top", paddingBottom: "", paddingStart: "Left", paddingEnd: "Right" }[k]] = v;
+    });
+    if (c.backgroundColor) s.background = c.backgroundColor;
+    if (c.cornerRadius) { s.borderRadius = px(c.cornerRadius, FX.space); s.overflow = "hidden"; }
+    if (c.borderWidth) s.border = `${px(c.borderWidth, FX.border)} solid ${c.borderColor || "#000"}`;
+    if (c.width) { s.width = c.width; s.flex = "0 0 auto"; }
+    if (c.height) s.height = c.height;
+    if (c.justifyContent) s.justifyContent = c.justifyContent;
+    if (c.alignItems) s.alignItems = c.alignItems;
+    const g = c.spacing ? px(c.spacing, FX.space) : null;
+    c.contents.forEach((k, i) => el.appendChild(fxRender(k, c.layout, i ? g : null)));
+  } else if (c.type === "text") {
+    el.className = "fx-text" + (c.wrap ? "" : " fx-nowrap");
+    if (c.wrap) s.whiteSpace = "pre-line";
+    s.fontSize = px(c.size || "md", FX.text);
+    if (c.weight === "bold") s.fontWeight = 700;
+    if (c.color) s.color = c.color;
+    if (c.style === "italic") s.fontStyle = "italic";
+    s.textAlign = { start: "left", center: "center", end: "right" }[c.align] || "left";
+    if (c.gravity && horiz) s.alignSelf = { top: "flex-start", center: "center", bottom: "flex-end" }[c.gravity];
+    if (c.contents) c.contents.forEach((sp) => {
+      const e = document.createElement("span"); e.textContent = sp.text;
+      if (sp.color) e.style.color = sp.color; if (sp.weight === "bold") e.style.fontWeight = 700;
+      if (sp.style === "italic") e.style.fontStyle = "italic"; el.appendChild(e);
+    }); else el.textContent = c.text;
+  } else if (c.type === "image") {
+    el.className = "fx-imgwrap";
+    el.style.justifyContent = { start: "flex-start", center: "center", end: "flex-end" }[c.align || "center"];
+    const img = document.createElement("img"); img.src = c.url; img.alt = "";
+    const [w, h] = (c.aspectRatio || "1:1").split(":").map(Number);
+    img.style.width = c.size === "full" ? "100%" : px(c.size || "md", FX.img);
+    img.style.aspectRatio = `${w} / ${h}`;
+    img.style.objectFit = c.aspectMode === "cover" ? "cover" : "contain";
+    el.appendChild(img);
+  } else if (c.type === "separator") {
+    s.flex = "0 0 auto"; s.background = c.color || "#DDDDDD";
+    horiz ? (s.width = "1px", s.alignSelf = "stretch") : (s.height = "1px");
+  } else if (c.type === "button") {
+    el.className = "fx-btn";
+    s.height = c.height === "sm" ? "40px" : "52px";
+    if (c.style === "primary") { s.background = c.color || "#17C950"; s.color = "#fff"; }
+    else if (c.style === "secondary") { s.background = c.color || "#DCDFE5"; s.color = "#111"; }
+    else { s.color = c.color || "#42659A"; s.fontWeight = 400; }
+    el.textContent = c.action.label;
+  } else if (c.type === "filler") {
+    s.flex = "1 1 0";
+  }
+  return el;
+}
+function fxBubble(b) {
+  const el = document.createElement("div"); el.className = "fx-bubble";
+  ["header", "hero", "body", "footer"].forEach((k) => {
+    if (!b[k]) return;
+    const st = (b.styles && b.styles[k]) || {};
+    const part = fxRender(b[k], "vertical", null);
+    part.style.flex = k === "body" ? "1 0 auto" : "0 0 auto";
+    if (st.backgroundColor) part.style.background = st.backgroundColor;
+    el.appendChild(part);
+  });
+  return el;
+}
+</script>
+
+<!-- ===== 網頁版名片＋轉傳功能 ===== -->
+<script>
+const params = new URLSearchParams(location.search);
+const carousel = params.get("view") === "carousel";   // 網址加 ?view=carousel：照 LINE 輪播並排、等高預覽
+
+function renderList() {
+  // ?list=1：列出每個人的名片連結，給 Jean 發給同事
+  const base = location.origin + location.pathname;
+  const wrap = document.getElementById("cards");
+  wrap.innerHTML = '<div class="plist"><h2>名片連結清單</h2>' + PEOPLE.map((x) => {
+    const web = `${base}?p=${encodeURIComponent(x.id)}`;
+    const send = `https://liff.line.me/${COMPANY.liffId || "YOUR-LIFF-ID"}?p=${encodeURIComponent(x.id)}&share=1`;
+    const e = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    return `<div class="pitem"><b>${e(x.nameZh)} ${e(x.nameEn || "")}</b>｜${e(x.title)}<div>發名片用（存到 LINE Keep）：<code>${e(send)}</code></div><div>網頁版：<code>${e(web)}</code></div></div>`;
+  }).join("") + "</div>";
+}
+
+function render() {
+  document.title = `${CARD.nameZh || CARD.nameEn}｜${COMPANY.companyFull} 電子名片`;
+  const msg = buildFlex(CARD, { web: true });
+  const wrap = document.getElementById("cards"); wrap.innerHTML = "";
+  const avail = Math.min(wrap.clientWidth || 360, 400);
+  const els = msg.contents.contents.map((b) => {
+    const el = fxBubble(b);
+    if (!carousel) el.style.zoom = (avail / 300).toFixed(3);   // 等比例放大到手機寬度
+    wrap.appendChild(el);
+    return el;
+  });
+  if (carousel) {
+    document.body.classList.add("carousel");
+    const h = Math.max(...els.map((e) => e.offsetHeight));
+    els.forEach((e) => e.style.height = h + "px");   // LINE 輪播裡每張卡會拉成一樣高
+  }
+  // 「轉傳」按鈕在網頁上直接呼叫 LINE 轉傳
+  wrap.querySelectorAll('a[data-uri*="liff.line.me"]').forEach((a) =>
+    a.addEventListener("click", (e) => { e.preventDefault(); share(); }));
+  wrap.querySelectorAll('a[data-uri^="http"]:not([data-uri*="liff.line.me"])').forEach((a) => a.target = "_blank");
+}
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+async function share() {
+  if (!CARD.liffId || typeof liff === "undefined") {
+    alert("預覽模式：還沒設定 LIFF ID，設定完成後才能轉傳。");
+    return;
+  }
+  // 不是在 LINE 的 LIFF 視窗裡開：先登入 LINE，回來後自動跳出轉傳
+  if (!liff.isInClient() && !liff.isLoggedIn()) {
+    liff.login({ redirectUri: location.origin + location.pathname + "?p=" + encodeURIComponent(CARD.id) + "&share=1" });
+    return;
+  }
+  if (!liff.isApiAvailable("shareTargetPicker")) {
+    alert("這個 LINE 版本不支援轉傳，請更新 LINE 後再試。");
+    return;
+  }
+  try {
+    const res = await liff.shareTargetPicker([buildFlex(CARD)], { isMultiple: true });
+    toast(res ? "名片已送出" : "已取消轉傳");
+  } catch (e) {
+    alert("轉傳失敗：" + (e.message || e));
+  }
+}
+
+async function start() {
+  if (params.get("list") === "1") { renderList(); return; }
+  render();
+  if (!CARD.liffId || typeof liff === "undefined") {
+    document.getElementById("banner").hidden = false;
+    return;
+  }
+  try {
+    await liff.init({ liffId: CARD.liffId });
+    if (params.get("share") === "1") share();   // 從卡片按「轉傳這張名片」進來，直接跳出好友清單
+  } catch (e) {
+    toast("LINE 連線失敗：" + (e.message || e));
+  }
+}
+start();
+</script>
+</body>
+</html>
